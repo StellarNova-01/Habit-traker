@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a2e;
+    color: #d0d0e0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 28px 24px 48px;
+  }
+
+  h1 { font-size: 20px; font-weight: 600; color: #ffffff; margin-bottom: 4px; }
+  .subtitle { font-size: 12px; color: #6b6b90; margin-bottom: 22px; }
+
+  .month-selector { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .month-nav {
+    background: #252545; border: 1px solid #353560; color: #9090c0;
+    width: 30px; height: 30px; border-radius: 7px; cursor: pointer;
+    font-size: 16px; display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .month-nav:hover { color: #a78fff; border-color: #a78fff; }
+  .month-label { font-size: 16px; font-weight: 600; color: #e0e0f5; min-width: 140px; }
+
+  /* ── Day mini-bars row ── */
+  .day-bars-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0;
+    margin-bottom: 10px;
+    padding-left: 0;
+    height: 0px;
+  }
+  .day-bar-spacer { flex-shrink: 0; } /* matches habit-name-cell width */
+  .day-bars-track {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.1px;
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  .day-bars-track::-webkit-scrollbar { display: none; }
+  .day-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    width: 30px;
+    min-width: 30px;
+    height: 44px;
+    cursor: pointer;
+    gap: 3px;
+  }
+  .day-bar-fill {
+    width: 10px;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(180deg, #67E8F9 0%, #4FD1C5 50%, #2C7A7B 100%);
+    transition: height 0.3s ease, opacity 0.15s;
+    min-height: 2px;
+    opacity: 0.55;
+  }
+  .day-bar-wrap:hover .day-bar-fill { opacity: 1; }
+  .day-bar-wrap.selected-day .day-bar-fill { opacity: 1; }
+  .day-bar-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: #353565; flex-shrink: 0;
+  }
+  .day-bar-wrap.has-data .day-bar-dot { background: #4FD1C5; }
+  .day-bar-wrap.today-col .day-bar-dot { background: #a78fff; }
+
+  /* ── Layout ── */
+  .layout { display: flex; gap: 20px; align-items: flex-start; }
+
+  .table-wrapper {
+    flex: 1; overflow-x: auto;
+    background: #20203a; border-radius: 12px; border: 1px solid #2e2e55; padding: 4px 0;
+  }
+
+  table { border-collapse: collapse; min-width: 100%; }
+  th, td { border: 1px solid #25253f; }
+
+  .habit-name-cell {
+    background: #252545; color: #c8c8e8; font-weight: 500;
+    padding: 0; text-align: left; white-space: nowrap;
+    min-width: 175px; position: sticky; left: 0; z-index: 2;
+  }
+  thead .habit-name-cell { color: #6060a0; font-size: 11px; font-weight: 400; padding: 7px 12px; }
+  .habit-row:hover .habit-name-cell { color: #e0e0ff; }
+
+  /* Category stripe inside name cell */
+  .habit-cell-inner {
+    display: flex; align-items: center; gap: 0;
+    height: 100%; min-height: 30px;
+  }
+  .cat-stripe {
+    width: 5px; min-width: 5px; align-self: stretch;
+    border-radius: 0 3px 3px 0; margin-right: 10px; flex-shrink: 0;
+  }
+  .habit-cell-text {
+    flex: 1; display: flex; align-items: center;
+    justify-content: space-between; gap: 6px;
+    padding: 7px 10px 7px 0;
+  }
+  .habit-actions { display: none; gap: 4px; flex-shrink: 0; }
+  .habit-row:hover .habit-actions { display: flex; }
+  .habit-btn {
+    background: none; border: none; cursor: pointer;
+    padding: 2px 4px; border-radius: 4px; font-size: 12px; line-height: 1; transition: background 0.12s;
+  }
+  .habit-btn.edit { color: #7070c0; }
+  .habit-btn.edit:hover { background: #30305a; color: #a0a0ff; }
+  .habit-btn.del { color: #7a4060; }
+  .habit-btn.del:hover { background: #3a2035; color: #ff7090; }
+
+  .day-header {
+    background: #252545; color: #5555a0; font-weight: 400;
+    text-align: center; padding: 6px 0; width: 30px; min-width: 30px;
+    cursor: pointer; font-size: 11px; user-select: none; transition: color 0.15s, background 0.15s;
+  }
+  .day-header:hover { color: #a78fff; background: #2a2a50; }
+  .day-header.today { color: #a78fff; font-weight: 600; }
+
+  .check-cell {
+    background: #1e1e38; text-align: center; padding: 0;
+    width: 30px; min-width: 30px; height: 30px;
+  }
+  .check-cell:hover { background: #222244; }
+  .habit-row:hover .check-cell { background: #222244; }
+
+  .check-box {
+    width: 17px; height: 17px; border: 1.5px solid #333365;
+    border-radius: 4px; background: #18182e; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    margin: auto; transition: all 0.12s;
+  }
+  .check-box:hover { border-color: #a78fff; }
+  .check-box.checked { background: #4FD1C5; border-color: #4FD1C5; }
+  .check-box.checked::after {
+    content: ''; display: block; width: 4px; height: 8px;
+    border: 2px solid #1a1a2e; border-top: none; border-left: none;
+    transform: rotate(45deg) translate(-1px, -1px);
+  }
+
+  .add-habit-btn {
+    background: none; border: 1px dashed #303065; color: #505090;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 12px;
+    margin: 8px 8px 4px; display: block; width: calc(100% - 16px);
+    text-align: left; transition: all 0.15s;
+  }
+  .add-habit-btn:hover { border-color: #a78fff; color: #a78fff; }
+
+  /* ── Sidebar ── */
+  .sidebar { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #20203a; border: 1px solid #2e2e55; border-radius: 12px; padding: 18px; }
+  .card-label { font-size: 10px; color: #5555a0; text-transform: uppercase; letter-spacing: 0.9px; margin-bottom: 10px; }
+  .progress-big { font-size: 40px; font-weight: 600; color: #22D3EE; line-height: 1; margin-bottom: 12px; }
+  .progress-day-big { font-size: 40px; font-weight: 600; color: #4FD1C5; line-height: 1; margin-bottom: 6px; }
+  .day-name-label { font-size: 12px; color: #6060a0; margin-bottom: 10px; }
+  .bar-bg { background: #252545; border-radius: 6px; height: 7px; overflow: hidden; margin-bottom: 8px; }
+  .bar-fill-purple { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #2C7A7B 0%, #38B2AC 40%, #4FD1C5 70%, #67E8F9 100%); transition: width 0.3s ease; }
+  .bar-fill-teal   { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #2C7A7B 0%, #38B2AC 40%, #4FD1C5 70%, #67E8F9 100%); transition: width 0.3s ease; }
+  .prog-detail { font-size: 11px; color: #454580; }
+
+  /* ── Board ── */
+  .board-section { margin-top: 28px; }
+  .board-title { font-size: 14px; font-weight: 600; color: #c0c0e0; margin-bottom: 14px; }
+  .board-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .board-col {
+    background: #20203a; border: 1px solid #2e2e55; border-radius: 12px;
+    padding: 14px; min-height: 180px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .col-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  .col-title-input {
+    background: none; border: none; color: #a78fff;
+    font-size: 13px; font-weight: 600; width: 100%; outline: none;
+  }
+  .col-title-input::placeholder { color: #404080; }
+  .col-add-btn {
+    background: none; border: none; color: #404080; cursor: pointer;
+    font-size: 20px; line-height: 1; padding: 0 2px; transition: color 0.12s; flex-shrink: 0;
+  }
+  .col-add-btn:hover { color: #a78fff; }
+
+  /* Column progress bar */
+  .col-progress-wrap { display: flex; align-items: center; gap: 8px; }
+  .col-bar-bg { flex: 1; background: #252545; border-radius: 4px; height: 5px; overflow: hidden; }
+  .col-bar-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, #2C7A7B 0%, #4FD1C5 70%, #67E8F9 100%);
+    transition: width 0.3s ease;
+  }
+  .col-bar-pct { font-size: 10px; color: #5555a0; min-width: 28px; text-align: right; }
+
+  .divider { height: 1px; background: #2e2e55; }
+
+  .task-item {
+    background: #252545; border: 1px solid #30305a; border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; color: #c0c0e0;
+    display: flex; align-items: flex-start; gap: 8px;
+  }
+  .task-check {
+    width: 14px; height: 14px; border: 1.5px solid #404080; border-radius: 3px;
+    flex-shrink: 0; cursor: pointer; margin-top: 1px;
+    display: flex; align-items: center; justify-content: center; transition: all 0.12s;
+  }
+  .task-check:hover { border-color: #a78fff; }
+  .task-check.done { background: #5dd4aa; border-color: #5dd4aa; }
+  .task-check.done::after {
+    content: ''; display: block; width: 3px; height: 6px;
+    border: 1.5px solid #1a1a2e; border-top: none; border-left: none;
+    transform: rotate(45deg) translate(-0.5px, -1px);
+  }
+  .task-text { flex: 1; line-height: 1.4; word-break: break-word; }
+  .task-text.done-text { text-decoration: line-through; color: #454580; }
+  .task-del {
+    background: none; border: none; color: #404080; cursor: pointer;
+    font-size: 13px; line-height: 1; padding: 0; flex-shrink: 0;
+    opacity: 0; transition: opacity 0.12s, color 0.12s;
+  }
+  .task-item:hover .task-del { opacity: 1; }
+  .task-del:hover { color: #ff7090; }
+
+  /* ── Modal ── */
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: rgba(10,10,25,0.8); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal { background: #22223e; border: 1px solid #353568; border-radius: 14px; padding: 24px; width: 320px; }
+  .modal h2 { font-size: 15px; font-weight: 600; color: #e0e0ff; margin-bottom: 14px; }
+  .modal input {
+    width: 100%; background: #18182e; border: 1px solid #353560; border-radius: 8px;
+    padding: 9px 12px; color: #e0e0ff; font-size: 13px; outline: none;
+    margin-bottom: 14px; transition: border-color 0.15s;
+  }
+  .modal input:focus { border-color: #a78fff; }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-cancel {
+    background: none; border: 1px solid #353560; color: #7070a0;
+    padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: all 0.12s;
+  }
+  .btn-cancel:hover { border-color: #7070a0; color: #a0a0c0; }
+  .btn-confirm {
+    background: #a78fff; border: none; color: #1a1a2e;
+    padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; transition: background 0.12s;
+  }
+  .btn-confirm:hover { background: #bda0ff; }
+</style>
+</head>
+<body>
+
+<h1>Habit Tracker</h1>
+<p class="subtitle">Отмечай выполненные привычки каждый день</p>
+
+<div class="month-selector">
+  <button class="month-nav" id="prevMonth">&#8249;</button>
+  <span class="month-label" id="monthLabel"></span>
+  <button class="month-nav" id="nextMonth">&#8250;</button>
+</div>
+
+<!-- Mini day-bars row -->
+<div class="day-bars-row">
+  <div class="day-bar-spacer" id="dayBarSpacer"></div>
+  <div class="day-bars-track" id="dayBarsTrack"></div>
+</div>
+
+<div class="layout">
+  <div class="table-wrapper" id="tableWrapper">
+    <table id="habitTable">
+      <thead id="tableHead"></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <button class="add-habit-btn" id="addHabitBtn">+ Добавить привычку</button>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <div class="card-label">Прогресс месяца</div>
+      <div class="progress-big" id="totalPercent">0%</div>
+      <div class="bar-bg"><div class="bar-fill-purple" id="totalBar" style="width:0%"></div></div>
+      <div class="prog-detail" id="totalDetail">0 / 0 задач</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Прогресс дня</div>
+      <div class="day-name-label" id="todayLabel"></div>
+      <div class="progress-day-big" id="dayPercent">0%</div>
+      <div class="bar-bg"><div class="bar-fill-teal" id="dayBar" style="width:0%"></div></div>
+      <div class="prog-detail" id="dayDetail">0 / 0 привычек</div>
+    </div>
+  </div>
+</div>
+
+<div class="board-section">
+  <div class="board-title">Задания</div>
+  <div class="board-grid" id="boardGrid"></div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">Привычка</h2>
+    <input type="text" id="modalInput" placeholder="Название..." />
+    <div class="modal-btns">
+      <button class="btn-cancel" id="modalCancel">Отмена</button>
+      <button class="btn-confirm" id="modalConfirm">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════
+   CATEGORY COLORS — edit here only
+   ════════════════════════════════ */
+const CATEGORIES = {
+  'развитие':          '#22D3EE',
+  'здоровье':          '#4ADE80',
+  'полезные привычки': '#A78BFA',
+  'учёба':             '#A78BFA',
+  'другое':            '#6B7280',
+};
+const DEFAULT_CAT_COLOR = '#6B7280';
+
+/* Each habit can have a category. Format: "Название||категория"
+   stored in habits array. Helper fns below extract them. */
+
+const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const DAYS_IN_MONTH = [31,28,31,30,31,30,31,31,30,31,30,31];
+
+const now = new Date();
+let currentYear  = now.getFullYear();
+let currentMonth = now.getMonth();
+const todayDate  = now.getDate();
+let selectedDay  = todayDate;
+
+/* Default habits have category tags */
+const defaultHabits = [
+  'Зарядка||здоровье',
+  'Читать||развитие',
+  'Учить JS||развитие',
+  'Медитация||полезные привычки',
+  'Бежать||здоровье'
+];
+
+let habits = JSON.parse(localStorage.getItem('habits') || JSON.stringify(defaultHabits));
+let data   = JSON.parse(localStorage.getItem('habitData') || '{}');
+let board  = JSON.parse(localStorage.getItem('board') || JSON.stringify([
+  {title:'Математика', tasks:[]},
+  {title:'Физика',     tasks:[]},
+  {title:'JavaScript', tasks:[]},
+  {title:'Английский', tasks:[]}
+]));
+
+function save() {
+  localStorage.setItem('habits',     JSON.stringify(habits));
+  localStorage.setItem('habitData',  JSON.stringify(data));
+  localStorage.setItem('board',      JSON.stringify(board));
+}
+
+/* ── Habit name / category helpers ── */
+function habitName(h)  { return h.split('||')[0]; }
+function habitCat(h)   { return (h.split('||')[1] || 'другое').trim(); }
+function habitColor(h) { return CATEGORIES[habitCat(h)] || DEFAULT_CAT_COLOR; }
+function packHabit(name, cat) { return cat ? `${name}||${cat}` : name; }
+
+/* ── Calendar helpers ── */
+function daysInMonth(y, m) {
+  if (m === 1) return (y%4===0 && (y%100!==0||y%400===0)) ? 29 : 28;
+  return DAYS_IN_MONTH[m];
+}
+function key(day) {
+  return `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+function isChecked(habit, day) {
+  const k = key(day);
+  return !!(data[k] && data[k][habitName(habit)]);
+}
+function toggle(habit, day) {
+  const k = key(day);
+  if (!data[k]) data[k] = {};
+  data[k][habitName(habit)] = !data[k][habitName(habit)];
+  save(); render();
+}
+
+/* ── Progress helpers ── */
+function getMonthProgress() {
+  const days = daysInMonth(currentYear, currentMonth);
+  let done = 0, total = 0;
+  for (let d = 1; d <= days; d++)
+    habits.forEach(h => { total++; if (isChecked(h,d)) done++; });
+  return {done, total};
+}
+function getDayProgress(day) {
+  let done = 0;
+  habits.forEach(h => { if (isChecked(h,day)) done++; });
+  return {done, total: habits.length};
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ── Day progress card ── */
+function updateDayCard(day) {
+  const isThisMonth = currentMonth === now.getMonth() && currentYear === now.getFullYear();
+  document.getElementById('todayLabel').textContent =
+    `${day} ${MONTHS[currentMonth]}${isThisMonth && day===todayDate ? ' (сегодня)' : ''}`;
+  const {done, total} = getDayProgress(day);
+  const pct = total===0 ? 0 : Math.round(done/total*100);
+  document.getElementById('dayPercent').textContent = pct + '%';
+  document.getElementById('dayBar').style.width = pct + '%';
+  document.getElementById('dayDetail').textContent = `${done} / ${total} привычек`;
+}
+
+/* ── Mini day-bars above table ── */
+function renderDayBars() {
+  const days   = daysInMonth(currentYear, currentMonth);
+  const isThis = currentMonth === now.getMonth() && currentYear === now.getFullYear();
+  const track  = document.getElementById('dayBarsTrack');
+  track.innerHTML = '';
+  const MAX_BAR_H = 36; // px
+
+  for (let d = 1; d <= days; d++) {
+    const {done, total} = getDayProgress(d);
+    const pct = total===0 ? 0 : done/total;
+    const barH = Math.max(2, Math.round(pct * MAX_BAR_H));
+
+    const wrap = document.createElement('div');
+    wrap.className = 'day-bar-wrap'
+      + (isThis && d===todayDate ? ' today-col' : '')
+      + (d===selectedDay ? ' selected-day' : '')
+      + (done > 0 ? ' has-data' : '');
+    wrap.dataset.day = d;
+
+    if (pct > 0) {
+      const fill = document.createElement('div');
+      fill.className = 'day-bar-fill';
+      fill.style.height = barH + 'px';
+      wrap.appendChild(fill);
+    }
+
+    const dot = document.createElement('div');
+    dot.className = 'day-bar-dot';
+    wrap.appendChild(dot);
+
+    wrap.addEventListener('click', () => {
+      selectedDay = d;
+      updateDayCard(d);
+      renderDayBars();
+    });
+    track.appendChild(wrap);
+  }
+
+  /* sync spacer width with sticky habit-name-cell */
+  const nameCell = document.querySelector('.habit-name-cell');
+  const spacer   = document.getElementById('dayBarSpacer');
+  if (nameCell) spacer.style.width = nameCell.offsetWidth + 'px';
+}
+
+/* ── Main render ── */
+function render() {
+  const days    = daysInMonth(currentYear, currentMonth);
+  const isThis  = currentMonth === now.getMonth() && currentYear === now.getFullYear();
+
+  document.getElementById('monthLabel').textContent = `${MONTHS[currentMonth]} ${currentYear}`;
+  if (!isThis) selectedDay = 1;
+
+  /* thead */
+  let headHTML = '<tr><th class="habit-name-cell">Привычка</th>';
+  for (let d = 1; d <= days; d++) {
+    const cls = (isThis && d===todayDate) ? 'day-header today' : 'day-header';
+    headHTML += `<th class="${cls}" data-day="${d}">${d}</th>`;
+  }
+  headHTML += '</tr>';
+  document.getElementById('tableHead').innerHTML = headHTML;
+
+  /* tbody */
+  let bodyHTML = '';
+  habits.forEach((h, hi) => {
+    const color = habitColor(h);
+    const name  = esc(habitName(h));
+    bodyHTML += `<tr class="habit-row">
+      <td class="habit-name-cell">
+        <div class="habit-cell-inner">
+          <div class="cat-stripe" style="background:${color}"></div>
+          <div class="habit-cell-text">
+            <span>${name}</span>
+            <div class="habit-actions">
+              <button class="habit-btn edit" data-hi="${hi}" title="Переименовать">✎</button>
+              <button class="habit-btn del"  data-hi="${hi}" title="Удалить">✕</button>
+            </div>
+          </div>
+        </div>
+      </td>`;
+    for (let d = 1; d <= days; d++) {
+      bodyHTML += `<td class="check-cell"><div class="check-box${isChecked(h,d)?' checked':''}" data-hi="${hi}" data-day="${d}"></div></td>`;
+    }
+    bodyHTML += '</tr>';
+  });
+  document.getElementById('tableBody').innerHTML = bodyHTML;
+
+  /* Month progress */
+  const {done: mDone, total: mTotal} = getMonthProgress();
+  const mPct = mTotal===0 ? 0 : Math.round(mDone/mTotal*100);
+  document.getElementById('totalPercent').textContent = mPct + '%';
+  document.getElementById('totalBar').style.width     = mPct + '%';
+  document.getElementById('totalDetail').textContent  = `${mDone} / ${mTotal} задач`;
+
+  updateDayCard(selectedDay);
+
+  /* Checkbox events */
+  document.querySelectorAll('.check-box').forEach(el => {
+    el.addEventListener('click', function() {
+      toggle(habits[+this.dataset.hi], +this.dataset.day);
+    });
+  });
+
+  /* Day-header click */
+  document.querySelectorAll('.day-header').forEach(el => {
+    el.addEventListener('click', function() {
+      selectedDay = +this.dataset.day;
+      updateDayCard(selectedDay);
+      renderDayBars();
+    });
+  });
+
+  /* Habit edit / delete */
+  document.querySelectorAll('.habit-btn.edit').forEach(btn => {
+    btn.addEventListener('click', () => openModal('edit', +btn.dataset.hi));
+  });
+  document.querySelectorAll('.habit-btn.del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const hi = +btn.dataset.hi;
+      if (confirm(`Удалить привычку "${habitName(habits[hi])}"?`)) {
+        habits.splice(hi,1); save(); render();
+      }
+    });
+  });
+
+  renderDayBars();
+  renderBoard();
+}
+
+/* ── Modal ── */
+let modalMode = null, modalHi = null;
+
+function openModal(mode, hi) {
+  modalMode = mode; modalHi = hi;
+  document.getElementById('modalTitle').textContent = mode==='add' ? 'Новая привычка' : 'Переименовать';
+
+  const modal = document.getElementById('modalBg');
+
+  /* Build fields */
+  const existing = mode==='edit' ? habits[hi] : '';
+  const existName = habitName(existing);
+  const existCat  = habitCat(existing);
+
+  /* Replace input with name + category select */
+  modal.querySelector('.modal').innerHTML = `
+    <h2 id="modalTitle">${mode==='add' ? 'Новая привычка' : 'Переименовать'}</h2>
+    <input type="text" id="modalInput" placeholder="Название привычки..." value="${esc(existName)}" />
+    <select id="modalCat" style="width:100%;background:#18182e;border:1px solid #353560;border-radius:8px;
+      padding:9px 12px;color:#e0e0ff;font-size:13px;outline:none;margin-bottom:14px;
+      transition:border-color 0.15s;cursor:pointer;">
+      ${Object.keys(CATEGORIES).map(c =>
+        `<option value="${c}" ${c===existCat?'selected':''}>${c}</option>`
+      ).join('')}
+      <option value="другое" ${existCat==='другое'?'selected':''}>другое</option>
+    </select>
+    <div class="modal-btns">
+      <button class="btn-cancel" id="modalCancel">Отмена</button>
+      <button class="btn-confirm" id="modalConfirm">Сохранить</button>
+    </div>`;
+
+  document.getElementById('modalCancel').addEventListener('click', () =>
+    modal.classList.remove('open'));
+  document.getElementById('modalConfirm').addEventListener('click', confirmModal);
+  document.getElementById('modalInput').addEventListener('keydown', e => {
+    if (e.key==='Enter') confirmModal();
+  });
+
+  modal.classList.add('open');
+  setTimeout(() => document.getElementById('modalInput').focus(), 50);
+}
+
+function confirmModal() {
+  const val = document.getElementById('modalInput').value.trim();
+  const cat = document.getElementById('modalCat').value;
+  if (!val) return;
+  const packed = packHabit(val, cat);
+  if (modalMode==='add') habits.push(packed);
+  else habits[modalHi] = packed;
+  save();
+  document.getElementById('modalBg').classList.remove('open');
+  render();
+}
+
+document.getElementById('modalBg').addEventListener('click', e => {
+  if (e.target===document.getElementById('modalBg'))
+    document.getElementById('modalBg').classList.remove('open');
+});
+
+document.getElementById('addHabitBtn').addEventListener('click', () => openModal('add', null));
+
+/* ── Board ── */
+function getBoardColProgress(ci) {
+  const tasks = board[ci].tasks;
+  if (!tasks.length) return {done:0, total:0};
+  const done = tasks.filter(t=>t.done).length;
+  return {done, total: tasks.length};
+}
+
+function renderBoard() {
+  const grid = document.getElementById('boardGrid');
+  grid.innerHTML = '';
+
+  board.forEach((col, ci) => {
+    const colEl = document.createElement('div');
+    colEl.className = 'board-col';
+
+    /* Header */
+    const header = document.createElement('div');
+    header.className = 'col-header';
+
+    const titleInput = document.createElement('input');
+    titleInput.className = 'col-title-input';
+    titleInput.value = col.title;
+    titleInput.placeholder = 'Предмет...';
+    titleInput.addEventListener('change', () => { board[ci].title = titleInput.value; save(); });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'col-add-btn';
+    addBtn.textContent = '+';
+    addBtn.addEventListener('click', () => {
+      const text = prompt('Новое задание:');
+      if (text && text.trim()) {
+        board[ci].tasks.push({id:Date.now(), text:text.trim(), done:false});
+        save(); renderBoard();
+      }
+    });
+
+    header.appendChild(titleInput);
+    header.appendChild(addBtn);
+    colEl.appendChild(header);
+
+    /* Progress bar for this column */
+    const {done, total} = getBoardColProgress(ci);
+    const pct = total===0 ? 0 : Math.round(done/total*100);
+
+    const progWrap = document.createElement('div');
+    progWrap.className = 'col-progress-wrap';
+
+    const barBg = document.createElement('div');
+    barBg.className = 'col-bar-bg';
+    const barFill = document.createElement('div');
+    barFill.className = 'col-bar-fill';
+    barFill.style.width = pct + '%';
+    barBg.appendChild(barFill);
+
+    const pctLabel = document.createElement('span');
+    pctLabel.className = 'col-bar-pct';
+    pctLabel.textContent = pct + '%';
+
+    progWrap.appendChild(barBg);
+    progWrap.appendChild(pctLabel);
+    colEl.appendChild(progWrap);
+
+    /* Divider */
+    const div = document.createElement('div');
+    div.className = 'divider';
+    colEl.appendChild(div);
+
+    /* Tasks */
+    col.tasks.forEach((task, ti) => {
+      const item = document.createElement('div');
+      item.className = 'task-item';
+
+      const chk = document.createElement('div');
+      chk.className = 'task-check' + (task.done ? ' done' : '');
+      chk.addEventListener('click', () => {
+        board[ci].tasks[ti].done = !board[ci].tasks[ti].done;
+        save(); renderBoard();
+      });
+
+      const txt = document.createElement('div');
+      txt.className = 'task-text' + (task.done ? ' done-text' : '');
+      txt.textContent = task.text;
+
+      const del = document.createElement('button');
+      del.className = 'task-del';
+      del.textContent = '✕';
+      del.addEventListener('click', () => {
+        board[ci].tasks.splice(ti,1); save(); renderBoard();
+      });
+
+      item.appendChild(chk);
+      item.appendChild(txt);
+      item.appendChild(del);
+      colEl.appendChild(item);
+    });
+
+    grid.appendChild(colEl);
+  });
+}
+
+/* ── Month nav ── */
+document.getElementById('prevMonth').addEventListener('click', () => {
+  currentMonth--; if (currentMonth<0) { currentMonth=11; currentYear--; }
+  selectedDay=1; render();
+});
+document.getElementById('nextMonth').addEventListener('click', () => {
+  currentMonth++; if (currentMonth>11) { currentMonth=0; currentYear++; }
+  selectedDay=1; render();
+});
+
+/* ── Sync spacer on resize ── */
+window.addEventListener('resize', () => {
+  const nc = document.querySelector('.habit-name-cell');
+  const sp = document.getElementById('dayBarSpacer');
+  if (nc && sp) sp.style.width = nc.offsetWidth + 'px';
+});
+
+render();
+</script>
+</body>
+</html>
